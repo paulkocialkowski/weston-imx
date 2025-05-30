@@ -480,6 +480,8 @@ struct weston_head {
 	struct wl_list compositor_link;	/**< in weston_compositor::head_list */
 	struct wl_signal destroy_signal;	/**< destroy callbacks */
 
+	struct weston_head *mirror;
+
 	struct weston_output *output;	/**< the output driving this head */
 	struct wl_list output_link;	/**< in weston_output::head_list */
 
@@ -711,6 +713,7 @@ struct weston_output {
 	 * mirror-of key in [output] section.
 	 */
 	struct weston_output *mirror_of;
+	struct weston_output *mirror_dst;
 };
 
 enum weston_pointer_motion_mask {

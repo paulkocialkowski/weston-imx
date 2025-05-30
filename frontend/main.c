@@ -2601,8 +2601,25 @@ simple_heads_output_sharing_resize(struct wl_listener *listener, void *data)
 }
 
 static void
+drm_heads_changed(struct wl_listener *listener, void *arg);
+
+static void
+drm_head_prepare_enable(struct wet_compositor *wet,
+			struct weston_head *head);
+static void
+drm_head_disable(struct weston_head *head);
+
+static int
+drm_process_layoutputs(struct wet_compositor *wet);
+
+static bool
+drm_head_should_force_enable(struct wet_compositor *wet,
+			     struct weston_head *head);
+
+static void
 wet_output_handle_create(struct wl_listener *listener, void *data)
 {
+	enum weston_compositor_backend backend_type;
 	struct wet_compositor *wet =
 		container_of(listener, struct wet_compositor, output_created_listener);
 	struct weston_output *output = data;
@@ -2610,11 +2627,12 @@ wet_output_handle_create(struct wl_listener *listener, void *data)
 	struct weston_head *head_to_mirror =
 		weston_output_get_first_head(output);
 	struct wet_head_tracker *head_track;
-
 	struct wet_backend *wb;
 
+	backend_type = weston_get_backend_type(output->backend);
+
 	/* just ignore events from other remote backends */
-	switch (weston_get_backend_type(output->backend)) {
+	switch (backend_type) {
 	case WESTON_BACKEND_RDP:
 	case WESTON_BACKEND_VNC:
 	case WESTON_BACKEND_PIPEWIRE:
@@ -2626,6 +2644,38 @@ wet_output_handle_create(struct wl_listener *listener, void *data)
 	head = wet_config_find_head_to_mirror(output, wet);
 	if (!head)
 		return;
+
+	if (backend_type == WESTON_BACKEND_DRM) {
+		bool connected = weston_head_is_connected(head);
+		bool enabled = weston_head_is_enabled(head);
+		bool changed = weston_head_is_device_changed(head);
+		bool forced = drm_head_should_force_enable(wet, head);
+
+		head->mirror = head_to_mirror;
+
+		if ((connected || forced) && !enabled) {
+			drm_head_prepare_enable(wet, head);
+		} else if (!(connected || forced) && enabled) {
+			drm_head_disable(head);
+		} else if (enabled && changed) {
+			weston_log("Detected a monitor change on head '%s', "
+				   "not bothering to do anything about it.\n",
+				   weston_head_get_name(head));
+		}
+		weston_head_reset_device_changed(head);
+
+		if (drm_process_layoutputs(wet) < 0)
+			wet->init_failed = true;
+
+		head_track = wet_head_tracker_from_head(head);
+		if (!head_track)
+			return;
+
+		head_track->wet = wet;
+
+		return;
+	}
+
 
 	wb = wet_get_backend_from_head(wet, head);
 	assert(wb);
@@ -2663,6 +2713,11 @@ wet_layoutput_create_output_with_head(struct wet_layoutput *lo,
 	if (!output->output) {
 		free(output);
 		return NULL;
+	}
+
+	if (head->mirror) {
+		output->output->mirror_of = head->mirror->output;
+		head->mirror->output->mirror_dst = output->output;
 	}
 
 	output->layoutput = lo;
@@ -2842,7 +2897,10 @@ drm_try_enable(struct weston_output *output,
 {
 	/* Try to enable, and detach heads one by one until it succeeds. */
 	while (!output->enabled) {
-		weston_output_lazy_align(output);
+		if (output->mirror_of)
+			weston_output_set_position(output, output->mirror_of->pos);
+		else
+			weston_output_lazy_align(output);
 
 		if (weston_output_enable(output) == 0)
 			return 0;
@@ -3026,6 +3084,9 @@ drm_heads_changed(struct wl_listener *listener, void *arg)
 		enabled = weston_head_is_enabled(head);
 		changed = weston_head_is_device_changed(head);
 		forced = drm_head_should_force_enable(wet, head);
+
+		if (wet_config_head_has_mirror_of_entry(wet, head->name))
+			continue;
 
 		if ((connected || forced) && !enabled) {
 			drm_head_prepare_enable(wet, head);
