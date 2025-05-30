@@ -130,6 +130,7 @@ struct g2d_surface_state {
 	struct weston_buffer_release_reference buffer_release_ref;
 	int pitch; /* in pixels */
 	int attached;
+	bool needs_full_upload;
 	pixman_region32_t texture_damage;
 	struct g2d_surfaceEx g2d_surface;
 	struct g2d_buf *shm_buf;
@@ -1410,17 +1411,16 @@ g2d_renderer_flush_damage(struct weston_paint_node *pnode)
 	if (!texture_used)
 		return;
 
-	if (!pixman_region32_not_empty(&gs->texture_damage))
+	if (!pixman_region32_not_empty(&gs->texture_damage) && !gs->needs_full_upload)
 		goto done;
 
 	if(wl_shm_buffer_get(buffer->resource))
-	{
 		g2d_renderer_copy_shm_buffer(gs, buffer);
-	}
 
 done:
 	pixman_region32_fini(&gs->texture_damage);
 	pixman_region32_init(&gs->texture_damage);
+	gs->needs_full_upload = false;
 
 	weston_buffer_reference(&gs->buffer_ref, NULL, BUFFER_WILL_NOT_BE_ACCESSED);
 	weston_buffer_release_reference(&gs->buffer_release_ref, NULL);
@@ -1598,6 +1598,8 @@ g2d_renderer_attach_shm(struct weston_surface *es, struct weston_buffer *buffer)
 	gs->g2d_surface.base.clrcolor = 0xFF400000;
 	gs->g2d_surface.tiling = G2D_LINEAR;
 	gs->g2d_surface.base.format = g2dFormat;
+
+	gs->needs_full_upload = true;
 }
 
 static bool
