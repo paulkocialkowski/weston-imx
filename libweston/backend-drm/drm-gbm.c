@@ -933,14 +933,33 @@ drm_output_init_g2d(struct drm_output *output, struct drm_backend *b)
 	for (i = 0; i < ARRAY_LENGTH(output->dumb); i++) {
 		struct g2d_surfaceEx* g2dSurface = &(output->g2d_image[i]);
 		int ret;
-		output->dumb[i] = drm_fb_create_dumb(device, w, h, format);
-		if (!output->dumb[i])
-			goto err;
 
-		ret = drmPrimeHandleToFD(device->drm.fd, output->dumb[i]->handles[0], DRM_CLOEXEC,
-				       &output->dumb_dmafd[i]);
-		if(ret < 0)
-			goto err;
+		if (!output->base.mirror_of) {
+			output->dumb[i] = drm_fb_create_dumb(device, w, h, format);
+			if (!output->dumb[i])
+				goto err;
+
+			ret = drmPrimeHandleToFD(device->drm.fd, output->dumb[i]->handles[0], DRM_CLOEXEC,
+					       &output->dumb_dmafd[i]);
+			if(ret < 0)
+				goto err;
+		} else {
+			struct drm_output *output_source =
+				container_of(output->base.mirror_of, struct drm_output, base);
+			struct linux_dmabuf_buffer dmabuf = {
+				.attributes.fd = output_source->dumb_dmafd[i],
+				.attributes.stride[0] = output_source->dumb[i]->strides[0],
+				.attributes.offset[0] = output_source->dumb[i]->offsets[0],
+				.attributes.width = w,
+				.attributes.height = h,
+				.attributes.format = format,
+				.attributes.n_planes = 1,
+				.attributes.modifier = DRM_FORMAT_MOD_LINEAR,
+			};
+
+			output->dumb[i] = drm_fb_get_from_dmabuf(&dmabuf, output->device, false, NULL);
+			output->dumb_dmafd[i] = output_source->dumb_dmafd[i];
+		}
 
 		ret = renderer->g2d->create_g2d_image(g2dSurface, g2dFormat,
 						output->dumb[i]->map,
@@ -1005,12 +1024,23 @@ drm_output_render_g2d(struct drm_output_state *state, pixman_region32_t *damage)
 	pixman_region32_union(&total_damage, damage, &output->previous_damage);
 	pixman_region32_copy(&output->previous_damage, &previous_damage);
 
-	output->current_image = (output->current_image + 1) % ARRAY_LENGTH(output->dumb);
+	if (output->base.mirror_of) {
+		struct drm_output *output_source =
+			container_of(output->base.mirror_of, struct drm_output, base);
 
-	renderer->g2d->output_set_buffer(&output->base,
-					  &output->g2d_image[output->current_image]);
+		output->current_image = output_source->current_image;
+		renderer->g2d->output_set_buffer(&output->base,
+						 &output->g2d_image[output->current_image]);
 
-	ec->renderer->repaint_output(&output->base, &total_damage, NULL);
+		ec->renderer->repaint_output(&output->base, &total_damage, NULL);
+	} else {
+		output->current_image = (output->current_image + 1) % ARRAY_LENGTH(output->dumb);
+
+		renderer->g2d->output_set_buffer(&output->base,
+						 &output->g2d_image[output->current_image]);
+
+		ec->renderer->repaint_output(&output->base, &total_damage, NULL);
+	}
 
 	pixman_region32_fini(&total_damage);
 	pixman_region32_fini(&previous_damage);
