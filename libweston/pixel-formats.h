@@ -28,6 +28,18 @@
 #include <stdbool.h>
 #include <pixman.h>
 
+#ifndef DRM_FORMAT_MOD_VENDOR_AMPHION
+#define DRM_FORMAT_MOD_VENDOR_AMPHION 0xf0
+#endif
+
+#ifndef DRM_FORMAT_MOD_AMPHION_TILED
+#define DRM_FORMAT_MOD_AMPHION_TILED fourcc_mod_code(AMPHION, 1)
+#endif
+
+#ifndef DRM_FORMAT_MOD_VIVANTE_SUPER_TILED_FC
+#define DRM_FORMAT_MOD_VIVANTE_SUPER_TILED_FC fourcc_mod_code(VIVANTE, 5)
+#endif
+
 /* Keep the following in sync with fragment.glsl. */
 enum gl_channel_order {
 	SHADER_CHANNEL_ORDER_RGBA = 0,
