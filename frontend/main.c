@@ -2636,6 +2636,9 @@ wet_output_handle_create(struct wl_listener *listener, void *data)
 	weston_head_reset_device_changed(head);
 
 	head_track = wet_head_tracker_from_head(head);
+	if (!head_track)
+		return;
+
 	head_track->wet = wet;
 	head_track->resized_listener.notify = simple_heads_output_sharing_resize;
 
