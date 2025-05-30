@@ -2726,6 +2726,9 @@ desktop_shell_set_background(struct wl_client *client,
 	surface->output = head->output;
 	desktop_shell_set_surface_size(shell, surface);
 	sh_output = weston_output_get_shell_private(surface->output);
+	if (!sh_output)
+		return;
+
 	if (sh_output->background_surface) {
 		wl_resource_post_error(surface_resource,
 				       WL_DISPLAY_ERROR_INVALID_OBJECT,
@@ -2846,6 +2849,8 @@ desktop_shell_set_panel(struct wl_client *client,
 	surface->output = head->output;
 	desktop_shell_set_surface_size(shell, surface);
 	sh_output = weston_output_get_shell_private(surface->output);
+	if (!sh_output)
+		return;
 
 	if (sh_output->panel_surface) {
 		wl_resource_post_error(surface_resource,
@@ -4524,6 +4529,9 @@ handle_output_resized(struct wl_listener *listener, void *data)
 		container_of(listener, struct desktop_shell, resized_listener);
 	struct weston_output *output = (struct weston_output *)data;
 	struct shell_output *sh_output = weston_output_get_shell_private(output);
+
+	if (!sh_output)
+		return;
 
 	handle_output_resized_shsurfs(shell);
 
