@@ -1558,6 +1558,9 @@ weston_surface_assign_output(struct weston_surface *es)
 
 		mask |= view->output_mask;
 
+		if (new_output && new_output->mirror_of)
+			continue;
+
 		/* Do not switch from an active output to an inactive output. */
 		if (new_output &&
 		    new_output->power_state != WESTON_OUTPUT_POWER_FORCED_OFF &&
@@ -1641,6 +1644,10 @@ weston_view_assign_output(struct weston_view *ev)
 			continue;
 
 		mask |= 1u << output->id;
+
+		/* Do not make a mirrored display the primary output. */
+		if (output->mirror_of)
+			continue;
 
 		/* Regardless of what we have now, even if it's off, a turned
 		 * off output is not better.
