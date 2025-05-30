@@ -4261,6 +4261,7 @@ output_repaint_timer_handler(int fd, uint32_t mask, void *data)
 		if (backend->repaint_begin)
 			backend->repaint_begin(backend);
 
+		/* Repaint non-mirror outputs first. */
 		wl_list_for_each(output, &compositor->output_list, link) {
 			if (output->backend != backend)
 				continue;
@@ -4268,10 +4269,33 @@ output_repaint_timer_handler(int fd, uint32_t mask, void *data)
 			if (!output->will_repaint)
 				continue;
 
+			if (output->mirror_of)
+				continue;
+
 			ret = weston_output_repaint(output);
 			if (ret)
 				break;
 		}
+
+		/* Repaint mirror outputs second. */
+		wl_list_for_each(output, &compositor->output_list, link) {
+			if (ret)
+				break;
+
+			if (output->backend != backend)
+				continue;
+
+			if (!output->will_repaint)
+				continue;
+
+			if (!output->mirror_of)
+				continue;
+
+			ret = weston_output_repaint(output);
+			if (ret)
+				break;
+		}
+
 		if (ret == 0) {
 			if (backend->repaint_flush)
 				backend->repaint_flush(backend);
