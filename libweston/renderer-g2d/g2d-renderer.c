@@ -134,7 +134,6 @@ struct g2d_surface_state {
 	struct g2d_surfaceEx g2d_surface;
 	struct g2d_buf *shm_buf;
 	struct g2d_buf *dma_buf;
-	int shm_buf_length;
 	int bpp;
 
 	struct weston_surface *surface;
@@ -1573,7 +1572,6 @@ g2d_renderer_attach_shm(struct weston_surface *es, struct weston_buffer *buffer)
 		buffer_length = alignedWidth * buffer->height * gs->bpp;
 
 	/* Only allocate a new g2d buff if it is larger than existing one.*/
-	gs->shm_buf_length = buffer_length;
 	if(gs->shm_buf && gs->shm_buf->buf_size > buffer_length)
 	{
 		alloc_new_buff = 0;
