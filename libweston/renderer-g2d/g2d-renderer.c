@@ -1206,7 +1206,8 @@ g2d_renderer_repaint_output(struct weston_output *output,
 	output_rotate_damage(output, output_damage);
 	pixman_region32_union(&total_damage, &buffer_damage, output_damage);
 
-	repaint_views(output, &total_damage);
+	if (!output->mirror_of)
+		repaint_views(output, &total_damage);
 
 	pixman_region32_fini(&total_damage);
 	pixman_region32_fini(&buffer_damage);
@@ -1224,7 +1225,7 @@ g2d_renderer_repaint_output(struct weston_output *output,
 	go->drm_hw_buffer->reserved[0] = fence_fd;
 #endif
 
-	if(fence_fd == -1)
+	if(fence_fd == -1 && !output->mirror_of)
 		g2d_finish(gr->handle);
 
 	wl_signal_emit(&output->frame_signal, output_damage);
