@@ -4532,6 +4532,9 @@ shell_reposition_view_on_output_change(struct weston_view *view)
 		first_output = container_of(ec->output_list.next,
 					    struct weston_output, link);
 
+		if (first_output->mirror_of)
+			return;
+
 		pos = first_output->pos;
 		pos.c.x += first_output->width / 4;
 		pos.c.y += first_output->height / 4;
