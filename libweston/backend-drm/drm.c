@@ -368,6 +368,23 @@ drm_output_update_complete(struct drm_output *output, uint32_t flags,
 	 * repaint needed flag is cleared just after that */
 	if (output->recorder)
 		weston_output_schedule_repaint(&output->base);
+
+	/* Catch up to latest parent buffer. */
+	if (output->base.mirror_of) {
+		struct drm_output *output_source =
+			container_of(output->base.mirror_of, struct drm_output, base);
+
+		if (output_source->current_image != output->current_image)
+			weston_output_damage(&output->base);
+	}
+
+	if (output->base.mirror_dst) {
+		struct drm_output *output_dst =
+			container_of(output->base.mirror_dst, struct drm_output, base);
+
+		if (output_dst->current_image != output->current_image)
+			weston_output_damage(&output_dst->base);
+	}
 }
 
 static struct drm_fb *
