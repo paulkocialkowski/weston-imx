@@ -1789,12 +1789,13 @@ wet_config_find_head_to_mirror(struct weston_output *output,
 }
 
 static bool
-wet_config_head_has_mirror_of_entry(struct wet_compositor *wet, char *head_name)
+wet_config_head_get_mirror_of(struct wet_compositor *wet, char *head_name,
+			      char **mirror_of)
 {
 	struct weston_config_section *section;
 
-	section = weston_config_get_section(wet->config, "output", "name", head_name);
-
+	section = weston_config_get_section(wet->config, "output", "name",
+					    head_name);
 	if (section) {
 		char *mirror_of_key;
 
@@ -1802,12 +1803,22 @@ wet_config_head_has_mirror_of_entry(struct wet_compositor *wet, char *head_name)
 						 &mirror_of_key, NULL);
 
 		if (mirror_of_key) {
-			free(mirror_of_key);
+			if (mirror_of)
+				*mirror_of = mirror_of_key;
+			else
+				free(mirror_of_key);
+
 			return true;
 		}
 	}
 
 	return false;
+}
+
+static bool
+wet_config_head_has_mirror_of_entry(struct wet_compositor *wet, char *head_name)
+{
+	return wet_config_head_get_mirror_of(wet, head_name, NULL);
 }
 
 static void
