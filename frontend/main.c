@@ -2654,6 +2654,9 @@ wet_output_handle_create(struct wl_listener *listener, void *data)
 	if (!head)
 		return;
 
+	if (head->mirror)
+		return;
+
 	if (backend_type == WESTON_BACKEND_DRM) {
 		bool connected = weston_head_is_connected(head);
 		bool enabled = weston_head_is_enabled(head);
@@ -2724,7 +2727,7 @@ wet_layoutput_create_output_with_head(struct wet_layoutput *lo,
 		return NULL;
 	}
 
-	if (head->mirror) {
+	if (head->mirror && head->mirror->output) {
 		output->output->mirror_of = head->mirror->output;
 		head->mirror->output->mirror_dst = output->output;
 	}
@@ -3067,6 +3070,9 @@ drm_head_disable(struct weston_head *head)
 	output = wet_output_from_weston_output(output_base);
 	assert(output && output->output == output_base);
 
+	if (head->mirror && head->mirror->output)
+		head->mirror->output->mirror_dst = NULL;
+
 	weston_head_detach(head);
 	if (count_remaining_heads(output->output, NULL) == 0)
 		wet_output_destroy(output);
@@ -3089,13 +3095,26 @@ drm_heads_changed(struct wl_listener *listener, void *arg)
 	 * output.
 	 */
 	while ((head = wet_backend_iterate_heads(wet, wb, head))) {
+		struct weston_head *mirror_head;
+		char *mirror_of = NULL;
+
 		connected = weston_head_is_connected(head);
 		enabled = weston_head_is_enabled(head);
 		changed = weston_head_is_device_changed(head);
 		forced = drm_head_should_force_enable(wet, head);
 
-		if (wet_config_head_has_mirror_of_entry(wet, head->name))
-			continue;
+		if (wet_config_head_get_mirror_of(wet, head->name, &mirror_of) &&
+		    !head->mirror) {
+			mirror_head = wet_head_find_by_name(wet, mirror_of);
+			/* Delay output creation after mirror output creation. */
+			if (!mirror_head)
+				continue;
+
+			if (!mirror_head->output)
+				continue;
+
+			head->mirror = mirror_head;
+		}
 
 		if ((connected || forced) && !enabled) {
 			drm_head_prepare_enable(wet, head);
