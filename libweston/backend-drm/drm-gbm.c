@@ -1002,7 +1002,8 @@ drm_output_fini_g2d(struct drm_output *output)
 	for (i = 0; i < ARRAY_LENGTH(output->dumb); i++) {
 		drm_fb_unref(output->dumb[i]);
 		output->dumb[i] = NULL;
-		close(output->dumb_dmafd[i]);
+		if (!output->base.mirror_of)
+			close(output->dumb_dmafd[i]);
 	}
 	renderer->g2d->output_destroy(&output->base);
 }
