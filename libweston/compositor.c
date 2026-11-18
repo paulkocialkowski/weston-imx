@@ -596,6 +596,9 @@ weston_mode_switch_finish(struct weston_output *output,
 
 	weston_output_damage(output);
 
+	if (output->mirror_of)
+		return;
+
 	/* notify clients of the changes */
 	wl_list_for_each(head, &output->head_list, output_link)
 		weston_mode_switch_send_events(head,
@@ -6684,7 +6687,7 @@ weston_output_attach_head(struct weston_output *output,
 
 	weston_output_compute_protection(output);
 
-	if (output->enabled) {
+	if (output->enabled && !output->mirror_of) {
 		weston_head_add_global(head);
 
 		head_names = weston_output_create_heads_string(output);
@@ -7498,8 +7501,9 @@ weston_compositor_add_output(struct weston_compositor *compositor,
 	wl_list_insert(compositor->output_list.prev, &output->link);
 	output->enabled = true;
 
-	wl_list_for_each(head, &output->head_list, output_link)
-		weston_head_add_global(head);
+	if (!output->mirror_of)
+		wl_list_for_each(head, &output->head_list, output_link)
+			weston_head_add_global(head);
 
 	wl_signal_emit(&compositor->output_created_signal, output);
 
