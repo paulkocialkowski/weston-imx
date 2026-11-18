@@ -449,6 +449,8 @@ struct weston_output {
 	 *  next repaint should be displayed */
 	struct timespec next_present;
 
+	unsigned int repaint_msec;
+
 	/** commit-timing protocol will set this for the closest requested
 	 *  presentation time from a surface on this output. It's only
 	 *  valid during weston_repaint_timer_arm. */

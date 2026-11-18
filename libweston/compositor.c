@@ -3749,8 +3749,11 @@ weston_output_repaint(struct weston_output *output)
 	int r;
 	uint32_t frame_time_msec;
 	enum weston_hdcp_protection highest_requested = WESTON_HDCP_DISABLE;
+	struct timespec before, after;
 
 	weston_output_latch(output);
+
+	weston_compositor_read_presentation_clock(output->compositor, &before);
 
 	TL_POINT(ec, TLP_CORE_REPAINT_BEGIN, TLP_OUTPUT(output), TLP_END);
 
@@ -3866,6 +3869,9 @@ weston_output_repaint(struct weston_output *output)
 
 	TL_POINT(ec, TLP_CORE_REPAINT_POSTED, TLP_OUTPUT(output), TLP_END);
 
+	weston_compositor_read_presentation_clock(output->compositor, &after);
+	output->repaint_msec = timespec_sub_to_msec(&after, &before) + 2;
+
 	/* If repaint fails, we aren't going to get weston_output_finish_frame
 	 * to trigger a new repaint, so drop it from repaint and hope
 	 * something schedules a successful repaint later.
@@ -3929,7 +3935,10 @@ weston_output_repaint_msec(const struct weston_output *output)
 	int refresh_msec = refresh_nsec / 1000000;
 	int repaint_msec;
 
-	repaint_msec = output->compositor->repaint_msec;
+	repaint_msec = output->repaint_msec;
+
+	if (repaint_msec < output->compositor->repaint_msec)
+		repaint_msec = output->compositor->repaint_msec;
 
 	/* repaint_msec is, roughly speaking, the amount of time the compositor
 	 * reserves before presentation to complete a repaint.
@@ -3947,7 +3956,7 @@ weston_output_repaint_msec(const struct weston_output *output)
 	 * To avoid this forced latency, always ensure that repaint_msec is
 	 * at least 1ms shorter than the refresh duration.
 	 */
-	if (repaint_msec > refresh_msec)
+	if (repaint_msec >= refresh_msec)
 		repaint_msec = refresh_msec - 1;
 
 	/* If we don't reserve enough time to repaint, we could miss the
@@ -8335,6 +8344,7 @@ weston_output_init(struct weston_output *output,
 	output->allow_protection = true;
 	output->power_state = WESTON_OUTPUT_POWER_NORMAL;
 	output->repaint_only_on_capture = false;
+	output->repaint_msec = compositor->repaint_msec;
 
 	wl_list_init(&output->head_list);
 
