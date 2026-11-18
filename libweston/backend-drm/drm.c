@@ -553,6 +553,8 @@ drm_output_update_complete(struct drm_output *output, uint32_t flags,
 		if (output_dst->current_image != output->current_image)
 			weston_output_damage(&output_dst->base);
 	}
+
+	weston_output_schedule_repaint(&output->base);
 }
 
 static struct drm_fb *

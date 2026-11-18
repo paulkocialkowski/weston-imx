@@ -4106,6 +4106,8 @@ weston_repaint_timer_arm(struct weston_compositor *compositor)
 	if (nsec_to_next < 1)
 		nsec_to_next = 1;
 
+	nsec_to_next = 1;
+
 	timespec_from_nsec(&next_time_its.it_value, nsec_to_next);
 	timerfd_settime(compositor->repaint_timer_fd, 0, &next_time_its, NULL);
 }
@@ -4500,6 +4502,7 @@ out:
 	output->next_repaint = weston_output_repaint_from_present(output, &now,
 								  &output->next_present);
 	output->forced_present.valid = false;
+	output->next_repaint = now;
 	output->repaint_status = REPAINT_SCHEDULED;
 	weston_repaint_timer_arm(compositor);
 }
